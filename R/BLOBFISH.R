@@ -739,6 +739,7 @@ PlotNetwork <- function(network, genesOfInterest,
 #' and the directory must exist.
 #' @param alpha p-value cutoff for binarization.
 #' @param adjustmentMethod Method for p-value adjustment. Default is "none".
+#' @export
 evaluateSubnetworkAgainstNull <- function(file, network, logging = TRUE, inputType = "matrix",
                                           outputType = "matrix", n, pvalFile, alpha = 0.05,
                                           adjustmentMethod = "none"){
