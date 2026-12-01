@@ -753,12 +753,6 @@ evaluateSubnetworkAgainstNull <- function(file, network, logging = TRUE, inputTy
          "Install using install.packages('reshape2')", call. = FALSE)
   }
   
-  # Melt the network if it is a matrix.
-  #if(inputType == "matrix"){
-  #  network <- reshape2::melt(network)
-  #}
-  #colnames(network) <- c("tf", "gene", "score")
-  
   # Open the file and extract the relevant columns.
   tf <- rhdf5::h5read(file, "matrices/tfs")
   gene <- rhdf5::h5read(file, "matrices/genes")
