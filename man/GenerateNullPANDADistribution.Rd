@@ -35,7 +35,7 @@ binding motif is in the gene promoter region.}
 of null edge weights. Another acceptable output is "network", which outputs an edge list
 with the edge values across all null networks. Use "vector" if you wish to filter
 edge weights agnostic of TF-gene pair and "network" if you wish to account for a
-TF-gene pair's proximity to the prior.}
+TF-gene pair's proximity to the prior. Use "h5" if you want to save the network as an h5 file.}
 }
 \description{
 Generate a null distribution of edge scores for PANDA-like networks; that is,

@@ -8,8 +8,6 @@ evaluateSubnetworkAgainstNull(
   file,
   network,
   logging = TRUE,
-  inputType = "matrix",
-  outputType = "matrix",
   n,
   pvalFile,
   alpha = 0.05,
@@ -24,10 +22,6 @@ a list with TF names in the first column, gene names in the second, and scores i
 
 \item{logging}{Whether or not to print logging messages (default is TRUE)}
 
-\item{inputType}{"matrix" or "list"}
-
-\item{outputType}{"matrix or "list"}
-
 \item{n}{Number of null networks to include in your analysis. Must be less than the
 number of networks in the file.}
 
@@ -36,7 +30,8 @@ and the directory must exist.}
 
 \item{alpha}{p-value cutoff for binarization.}
 
-\item{adjustmentMethod}{Method for p-value adjustment. Default is "none".}
+\item{adjustmentMethod}{Method for p-value adjustment. Default is "none". Any method
+available from p.adjust should work.}
 }
 \description{
 Calculates and outputs empirical p-values for a single network based on null models.
