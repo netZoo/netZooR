@@ -18,7 +18,7 @@ SignificantBreadthFirstSearch(
 \arguments{
 \item{networks}{A concatenation of n PANDA-like networks with the following format:
 tf,gene,score_net1, score_net2, ... , score_netn
-Edges must be specified as "tf__gene".}
+Edges are named "tf__gene" automatically; the input row names are not used.}
 
 \item{pValues}{The p-values from the original network.}
 

@@ -215,25 +215,32 @@ BuildSubnetwork <- function(geneSet, networks, alpha, hopConstraint, nullDistrib
                             verbose = FALSE, topX = NULL, doFDRAdjustment = TRUE,
                             pValueChunks = 100, loadPValues = FALSE, pValueFile = "pvalues.RDS"){
   
-  # Name edges for each network.
+  # Combine the networks into one data frame (tf, gene, score_1, ..., score_n) and
+  # name every edge "tf__gene". The edge names are always set here, so the result
+  # does not depend on the row names of the input networks.
   combinedNetwork <- networks
   if(!is.data.frame(combinedNetwork)){
-    networksNamed <- lapply(networks, function(network){
-      rownames(network) <- paste(network$tf, network$gene, sep = "__")
-      return(network)
-    })
-    # Paste together the networks.
-    combinedNetwork <- networksNamed[[1]]
-    if(length(networksNamed) > 1){
-      for(i in 2:length(networksNamed)){
-        combinedNetwork[,2+i] <- networksNamed[[i]]$score
+    combinedNetwork <- networks[[1]]
+    rownames(combinedNetwork) <- NameEdges(combinedNetwork)
+    if(length(networks) > 1){
+      for(i in 2:length(networks)){
+        # Match the scores to the edges of the first network, in case the networks
+        # list their edges in a different order.
+        edgeNames <- NameEdges(networks[[i]])
+        if(length(edgeNames) != nrow(combinedNetwork) ||
+           !setequal(edgeNames, rownames(combinedNetwork))){
+          stop("All networks must contain the same set of tf-gene edges.")
+        }
+        combinedNetwork[,2+i] <- networks[[i]]$score[match(rownames(combinedNetwork), edgeNames)]
       }
     }
+  }else{
+    rownames(combinedNetwork) <- NameEdges(combinedNetwork)
   }
-  
+
   # Find all significant edges in the network.
   pValues <- rep(NA, nrow(combinedNetwork))
-  
+
   # If we are calculating p-values for the first time, calculate and save them.
   if(loadPValues == FALSE){
     pValues <- CalculatePValues(network = combinedNetwork,
@@ -242,8 +249,15 @@ BuildSubnetwork <- function(geneSet, networks, alpha, hopConstraint, nullDistrib
                                 doFDRAdjustment = doFDRAdjustment,
                                 pValueFile = pValueFile)
   }else{
-    # Read the saved p-values.
+    # Read the saved p-values. They are in the same order as the edges of the
+    # network, so name them by edge (files saved by earlier versions may carry
+    # row numbers instead of edge names).
     pValues <- readRDS(pValueFile)
+    if(length(pValues) != nrow(combinedNetwork)){
+      stop(paste("The p-values in", pValueFile, "do not match the network:",
+                 length(pValues), "p-values for", nrow(combinedNetwork), "edges."))
+    }
+    names(pValues) <- rownames(combinedNetwork)
   }
   
   # Subset the network.
@@ -461,7 +475,7 @@ FindSignificantEdgesForHop <- function(geneSet, combinedNetwork, hopConstraint, 
 #' specified.
 #' @param networks A concatenation of n PANDA-like networks with the following format:
 #' tf,gene,score_net1, score_net2, ... , score_netn
-#' Edges must be specified as "tf__gene".
+#' Edges are named "tf__gene" automatically; the input row names are not used.
 #' @param pValues The p-values from the original network.
 #' @param startingNodes The list of nodes from which to start.
 #' @param nodesToExclude The list of nodes to exclude from the search.
@@ -472,6 +486,10 @@ FindSignificantEdgesForHop <- function(geneSet, combinedNetwork, hopConstraint, 
 SignificantBreadthFirstSearch <- function(networks, pValues, startingNodes,
                                           nodesToExclude, startFromTF, 
                                           verbose = FALSE, topX = NULL){
+  # Name the edges "tf__gene". Edges are looked up by these names below, so they
+  # must not depend on the row names of the input.
+  rownames(networks) <- NameEdges(networks)
+
   # Check that provided nodes overlap with the networks.
   if((length(setdiff(startingNodes, networks$tf)) > 0 && startFromTF == TRUE) ||
      (length(setdiff(startingNodes, networks$gene)) > 0 && startFromTF == FALSE)){
@@ -506,8 +524,9 @@ SignificantBreadthFirstSearch <- function(networks, pValues, startingNodes,
   allPossibleEdges <- paste(tfLongList, geneLongList, sep = "__")
   allEdges <- intersect(allPossibleEdges, rownames(networks))
   
-  # For each edge, measure its significance.
-  subnetwork <- networks
+  # For each edge, measure its significance. If no edge is adjacent to the
+  # starting nodes, the result is an empty subnetwork (not the whole network).
+  subnetwork <- networks[0, c(1:2)]
   if(length(allEdges) > 0){
     
     # If topX is specified, filter again.
@@ -538,8 +557,9 @@ SignificantBreadthFirstSearch <- function(networks, pValues, startingNodes,
 #' @returns A bipartite subnetwork in the same format as the original networks.
 FindConnectionsForAllHopCounts <- function(subnetworks, verbose = FALSE){
   
-  # Find a subnetwork for each hop count.
-  hopCountSubnetworks <- lapply(1:length(subnetworks[[1]]), function(hops){
+  # Find a subnetwork for each hop count, up to the deepest search among the genes
+  # (genes can reach different depths, so do not use the first gene's depth).
+  hopCountSubnetworks <- lapply(seq_len(max(lengths(subnetworks))), function(hops){
     
     # For each pair of genes, find the subnetworks for this number of hops.
     geneSpecificHopCountSubnetwork <- lapply(1:(length(names(subnetworks))-1), function(i){
@@ -628,8 +648,12 @@ FindConnectionsForAllHopCounts <- function(subnetworks, verbose = FALSE){
     return(do.call(rbind, geneSpecificHopCountSubnetwork))
   })
   
-  # Bind together the subnetworks for each hop count.
+  # Bind together the subnetworks for each hop count. If no pair of genes is
+  # connected within the hop constraint, return an empty subnetwork.
   compositeSubnetwork <- do.call(rbind, hopCountSubnetworks)
+  if(is.null(compositeSubnetwork) || nrow(compositeSubnetwork) == 0){
+    return(data.frame(tf = character(0), gene = character(0)))
+  }
   compositeSubnetworkEdges <- paste(compositeSubnetwork$tf, compositeSubnetwork$gene, sep = "__")
   uniqueEdges <- sort(unique(compositeSubnetworkEdges))
   compositeSubnetworkDedup <- do.call(rbind, lapply(uniqueEdges, function(edge){
@@ -652,6 +676,19 @@ FindConnectionsForAllHopCounts <- function(subnetworks, verbose = FALSE){
   compositeSubnetworkDedup <- compositeSubnetworkDedup[which(compositeSubnetworkDedup$tf %in% setdiff(names(tfCounts), 
                                                                                                       tfsToRemove)),]
   return(compositeSubnetworkDedup)
+}
+
+#' Name each edge of a PANDA-like network "tf__gene".
+#' @param network A data frame with "tf" and "gene" columns.
+#' @returns A character vector of edge names, one per row of the network.
+#' @noRd
+NameEdges <- function(network){
+  edgeNames <- paste(network$tf, network$gene, sep = "__")
+  if(anyDuplicated(edgeNames) > 0){
+    stop(paste("Each tf-gene edge may appear only once in a network. Duplicated edge:",
+               edgeNames[anyDuplicated(edgeNames)]))
+  }
+  return(edgeNames)
 }
 
 #' Plot the networks, using different colors for transcription factors, genes of interest,

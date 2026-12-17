@@ -532,3 +532,68 @@ test_that("[BLOBFISH] GenerateNullPANDADistribution() function yields expected r
   expect_equal(rownames(net), paste(net[,1], net[,2], sep = "__"))
   expect_equal(colnames(net), c("tf", "gene", paste0("net", 1:numPandas)))
 })
+test_that("[BLOBFISH] subnetworks do not depend on input row names or edge order (issue #414)", {
+  # Significant edges (score 5 against a null in [-1, 1]): tf1 links the seed genes
+  # geneA and geneB; tf2 targets only geneA; tf3 targets geneC and the non-seed geneD;
+  # tf4 targets only geneE. Every other edge scores -5 and is not significant.
+  tfs <- c("tf1", "tf2", "tf3", "tf4")
+  genes <- c("geneA", "geneB", "geneC", "geneD", "geneE")
+  edges <- expand.grid(tf = tfs, gene = genes, stringsAsFactors = FALSE)
+  significant <- c("tf1__geneA", "tf1__geneB", "tf2__geneA", "tf3__geneC", "tf3__geneD", "tf4__geneE")
+  network <- data.frame(tf = edges$tf, gene = edges$gene,
+                        score = ifelse(paste(edges$tf, edges$gene, sep = "__") %in% significant, 5, -5))
+  null <- seq(-1, 1, length.out = 100)
+  seeds <- c("geneA", "geneB", "geneC", "geneE")
+  expected <- c("tf1__geneA", "tf1__geneB")
+  build <- function(networks, hopConstraint, geneSet = seeds, ...){
+    BuildSubnetwork(geneSet = geneSet, networks = networks, alpha = 0.05,
+                    hopConstraint = hopConstraint, nullDistribution = null, pValueFile = NULL, ...)
+  }
+  
+  # A data frame with default (numeric) row names gives the same result as a list.
+  expect_equal(rownames(network)[1], "1")
+  expect_setequal(rownames(build(network, hopConstraint = 2)), expected)
+  expect_setequal(rownames(build(list(network), hopConstraint = 2)), expected)
+  
+  # A hop that reaches no new edge (tf4 targets only geneE) must yield an empty
+  # neighborhood, not the whole network, so geneC is still not connected.
+  expect_equal(nrow(SignificantBreadthFirstSearch(networks = network[network$score > 0, 1:2],
+                                                  pValues = NULL, startingNodes = "tf4",
+                                                  nodesToExclude = "geneE", startFromTF = TRUE)), 0)
+  expect_setequal(rownames(build(list(network), hopConstraint = 4)), expected)
+  
+  # Seed genes that are not connected give an empty subnetwork instead of an error.
+  unconnected <- build(list(network), hopConstraint = 2, geneSet = c("geneC", "geneE"))
+  expect_equal(nrow(unconnected), 0)
+  expect_equal(colnames(unconnected), c("tf", "gene"))
+  
+  # A second network that lists the same edges in reverse order.
+  network2 <- network[rev(seq_len(nrow(network))), ]
+  network2$score <- network2$score + 0.1
+  rownames(network2) <- NULL
+
+  # Inconsistent or duplicated edges are reported.
+  expect_error(build(list(network, network2[-1, ]), hopConstraint = 2),
+               "All networks must contain the same set of tf-gene edges.")
+  expect_error(build(rbind(network, network[1, ]), hopConstraint = 2),
+               "Each tf-gene edge may appear only once")
+
+  # Saved p-values are matched to the edges by position, including files that
+  # carry row numbers as names, and a file for another network is rejected.
+  pValueFile <- tempfile(fileext = ".RDS")
+  saveRDS(stats::setNames(ifelse(network$score > 0, 0, 1), seq_len(nrow(network))), pValueFile)
+  expect_setequal(rownames(BuildSubnetwork(geneSet = seeds, networks = network, alpha = 0.05,
+                                           hopConstraint = 2, nullDistribution = null,
+                                           loadPValues = TRUE, pValueFile = pValueFile)), expected)
+  saveRDS(c(0, 1), pValueFile)
+  expect_error(BuildSubnetwork(geneSet = seeds, networks = network, alpha = 0.05,
+                               hopConstraint = 2, nullDistribution = null,
+                               loadPValues = TRUE, pValueFile = pValueFile),
+               "do not match the network")
+  unlink(pValueFile)
+
+  # Networks listing their edges in different orders are matched edge by edge
+  # (several networks use the Wilcoxon test from matrixTests).
+  skip_if_not_installed("matrixTests")
+  expect_setequal(rownames(build(list(network, network2), hopConstraint = 2)), expected)
+})
