@@ -2,7 +2,7 @@ context("test MONSTER result")
 
 test_that("MONSTER function works", {
   
-  netzoo_download("unittest_datasets/testDatasetMonster.RData")
+  netzoo_download("unittest_datasets/monster/testDatasetMonster.RData")
   load("./testDatasetMonster.RData")
   data("yeast")
   design <- c(rep(0,20),rep(NA,10),rep(1,20))

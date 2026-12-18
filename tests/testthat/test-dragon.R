@@ -1,6 +1,12 @@
 # unit-tests for DRAGON
 context("test DRAGON helper functions")
 
+for (f in c("dragon_test_get_shrunken_covariance.csv", "risk_grid_netzoopy.csv",
+            "dragon_layer1.csv", "dragon_layer2.csv", "dragon_python_cov.csv",
+            "dragon_python_prec.csv", "dragon_python_parcor.csv")) {
+  netzoo_download(file.path("unittest_datasets", "dragon", f))
+}
+
 test_that("[DRAGON] scale() function yields expected results", {
   x = seq(1:100)
   scale_unbiased = scale(x) # default is bias=F

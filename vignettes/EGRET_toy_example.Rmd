@@ -25,7 +25,7 @@ For a given individual and a given prior edge connecting TF **i** to gene **j**,
 
 EGRET has been integrated into the netZooR package.
 
-![**Figure 1:** EGRET workflow.](https://netzoo.s3.us-east-2.amazonaws.com/netZooR/tutorial_datasets/diagram.png)
+![**Figure 1:** EGRET workflow.](https://netzoo.s3.us-east-2.amazonaws.com/netZooR/tutorial_datasets/EGRET_toy_example/diagram2.png)
 
 # Install/load netZooR 
 If you do not have netZooR installed, you can install it from the development branch as follows:
@@ -44,13 +44,13 @@ library(netZooR)
 ## Get the example data sets
 First download the example datasets:
 ```{r,warning=FALSE, message=FALSE}
-system("curl -O  https://netzoo.s3.us-east-2.amazonaws.com/netZooR/unittest_datasets/EGRET/toy_qbic.txt")
-system("curl -O  https://netzoo.s3.us-east-2.amazonaws.com/netZooR/unittest_datasets/EGRET/toy_genotype.vcf")
-system("curl -O  https://netzoo.s3.us-east-2.amazonaws.com/netZooR/unittest_datasets/EGRET/toy_motif_prior.txt")
-system("curl -O  https://netzoo.s3.us-east-2.amazonaws.com/netZooR/unittest_datasets/EGRET/toy_expr.txt")
-system("curl -O  https://netzoo.s3.us-east-2.amazonaws.com/netZooR/unittest_datasets/EGRET/toy_ppi_prior.txt")
-system("curl -O  https://netzoo.s3.us-east-2.amazonaws.com/netZooR/unittest_datasets/EGRET/toy_eQTL.txt")
-system("curl -O  https://netzoo.s3.us-east-2.amazonaws.com/netZooR/unittest_datasets/EGRET/toy_map.txt")
+system("curl -O  https://netzoo.s3.us-east-2.amazonaws.com/netZooR/tutorial_datasets/EGRET_toy_example/toy_qbic.txt")
+system("curl -O  https://netzoo.s3.us-east-2.amazonaws.com/netZooR/tutorial_datasets/EGRET_toy_example/toy_genotype.vcf")
+system("curl -O  https://netzoo.s3.us-east-2.amazonaws.com/netZooR/tutorial_datasets/EGRET_toy_example/toy_motif_prior.txt")
+system("curl -O  https://netzoo.s3.us-east-2.amazonaws.com/netZooR/tutorial_datasets/EGRET_toy_example/toy_expr.txt")
+system("curl -O  https://netzoo.s3.us-east-2.amazonaws.com/netZooR/tutorial_datasets/EGRET_toy_example/toy_ppi_prior.txt")
+system("curl -O  https://netzoo.s3.us-east-2.amazonaws.com/netZooR/tutorial_datasets/EGRET_toy_example/toy_eQTL.txt")
+system("curl -O  https://netzoo.s3.us-east-2.amazonaws.com/netZooR/tutorial_datasets/EGRET_toy_example/toy_map.txt")
 ```
 
 Read in each of the data types.

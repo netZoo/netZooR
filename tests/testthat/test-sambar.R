@@ -2,7 +2,8 @@ context("test SAMBAR result")
 
 test_that("SAMBAR function works", {
   
-  suppressWarnings(load("./testDataset.RData"))
+  netzoo_download("unittest_datasets/sambar/sambar.RData")
+  suppressWarnings(load("./sambar.RData"))
   data("exon.size")
   data("mut.ucec")
   data("genes")

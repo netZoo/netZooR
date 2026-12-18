@@ -1,7 +1,8 @@
 context("test OTTER result")
 
 test_that("otter function works", {
-   suppressWarnings(load("./testDataset.RData"))
+   netzoo_download("unittest_datasets/otter/otter.RData")
+   suppressWarnings(load("./otter.RData"))
    
    # Run OTTER algorithm
    otterW <- otter(W, P, C, Iter = 1, lambda = 0.0035, gamma = 0.335)

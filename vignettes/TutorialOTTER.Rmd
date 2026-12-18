@@ -55,7 +55,7 @@ library(data.table)
 ## Background of OTTER
 OTTER (Optimize to Estimate Regulation) is a general method to infer a bipartite network $W$ from noisy observations of its projections $WW^T$ and $W^TW$. It is explained in detail in the accompanying publication https://www.biorxiv.org/content/10.1101/2020.06.23.167999v2.
 In this tutorial, we are particularly interested in constructing a gene regulatory network $W$ between transcription factors (TFs) and genes. Higher link weights are associated with a higher probability of TFs binding to the promoter region of a gene. 
-![Inference of a bipartite gene regulatory network between transcription factors (TFs) and genes.](https://netzoo.s3.us-east-2.amazonaws.com/netZooR/tutorial_datasets/genereg.png)
+![Inference of a bipartite gene regulatory network between transcription factors (TFs) and genes.](https://netzoo.s3.us-east-2.amazonaws.com/netZooR/tutorial_datasets/TutorialOTTER/genereg.png)
 
 OTTER requires the following inputs: (1) a correlation matrix $C$, which is based on gene expression data, (2) protein-protein interactions represented by the matrix $P$, and (3) an initial guess $W_0$ of $W$, which we base on TF binding motifs.
 Feel free to play with other choices of $C$, $P$, and $W_0$ as well.
@@ -63,7 +63,7 @@ Feel free to play with other choices of $C$, $P$, and $W_0$ as well.
 OTTER solves the following optimization problem with ADAM gradient descent:
 $$\min_W \frac{(1-\lambda)}{4}\Vert WW^T - \tilde{P} \Vert^2 + \frac{\lambda}{4} \Vert W^TW - C \Vert^2 + \frac{\gamma}{2} \Vert W \Vert^2,$$
 which links transformed protein-protein interactions $\tilde{P} = P+2.2$ and the gene expression correlation matrix $C$ with the projections of the unknown gene regulatory network $W$. 
-![OTTER infers the gene regulatory network W assuming that P and C are its (noise corrupted) projections.](https://netzoo.s3.us-east-2.amazonaws.com/netZooR/tutorial_datasets/BipartiteProjections.png)
+![OTTER infers the gene regulatory network W assuming that P and C are its (noise corrupted) projections.](https://netzoo.s3.us-east-2.amazonaws.com/netZooR/tutorial_datasets/TutorialOTTER/BipartiteProjections.png)
 
 Gradient descent is an iterative optimization method, which needs to be initialized. OTTER starts from $\tilde{P}W_0$, as this choice defines the current state-of-the-art in gene regulatory network inference based on gene expression data (see the original paper).
 The transformation $\tilde{P}W_0$ assumes that binding events to genes with a high number of TF bindings sites are more likely. More details can be found in the original paper. 
@@ -86,8 +86,8 @@ Let's take a look at the priors:
 
 ```{r}
 # download motif and ppi file from AWS Bucket
-system("curl -O  https://netzoo.s3.us-east-2.amazonaws.com/netZooR/tutorial_datasets/motif_subset.txt")
-system("curl -O https://netzoo.s3.us-east-2.amazonaws.com/netZooR/tutorial_datasets/ppi_subset.txt")
+system("curl -O  https://netzoo.s3.us-east-2.amazonaws.com/netZooR/tutorial_datasets/TutorialOTTER/motif_subset.txt")
+system("curl -O https://netzoo.s3.us-east-2.amazonaws.com/netZooR/tutorial_datasets/TutorialOTTER/ppi_subset.txt")
 motif <- read.delim("./motif_subset.txt", stringsAsFactors=F, header=F)
 ppi <- read.delim("./ppi_subset.txt", stringsAsFactors=F, header=F)
 ppi[1:5,]
@@ -100,7 +100,7 @@ Next we locate our expression data and filter out genes, which are not expressed
 
 ```{r}
 # dowload and load the GTEx expression matrix (tpm normalized expression)
-system("curl -O  https://netzoo.s3.us-east-2.amazonaws.com/netZooR/tutorial_datasets/expression_tpm_lcl_blood_subset.txt")
+system("curl -O  https://netzoo.s3.us-east-2.amazonaws.com/netZooR/tutorial_datasets/TutorialOTTER/expression_tpm_lcl_blood_subset.txt")
 exp <- read.delim("./expression_tpm_lcl_blood_subset.txt", stringsAsFactors = F, check.names = F)
 # Log transform the tpm normalized expression
 exp <- log2(exp+1)
@@ -113,12 +113,12 @@ exp <- exp[rownames(exp) %in% motif$V2,]
 motif_subset <- motif[(motif$V1 %in% rownames(exp)) & (motif$V2 %in% rownames(exp)),]
 ppi_subset <- ppi[(ppi$V1 %in% motif_subset$V1) & (ppi$V2 %in% motif_subset$V1),]
 # Load the sample ids of LCL samples
-system("curl -O  https://netzoo.s3.us-east-2.amazonaws.com/netZooR/tutorial_datasets/LCL_samples.txt")
+system("curl -O  https://netzoo.s3.us-east-2.amazonaws.com/netZooR/tutorial_datasets/TutorialOTTER/LCL_samples.txt")
 lcl_samples <-fread("./LCL_samples.txt", header = FALSE, data.table=FALSE)
 # Select the columns of the expression matrix corresponding to the LCL samples
 lcl_exp <- exp[,colnames(exp) %in% lcl_samples[,1]]
 # Load the sample ids of whole blood samples
-system("curl -O https://netzoo.s3.us-east-2.amazonaws.com/netZooR/tutorial_datasets/WholeBlood_samples.txt")
+system("curl -O https://netzoo.s3.us-east-2.amazonaws.com/netZooR/tutorial_datasets/TutorialOTTER/WholeBlood_samples.txt")
 wblood_samples <-fread("./WholeBlood_samples.txt", header = FALSE, data.table=FALSE)
 # Select the columns of the expression matrix corresponding to the whole blood samples
 wb_exp <- exp[,colnames(exp) %in% wblood_samples[,1]]
@@ -175,10 +175,10 @@ Well will use the fgsea package to perform a gene set enrichment analysis. Input
 
 ## Run fgsea
 ```{r,warning=FALSE, message=FALSE}
-system("curl -O  https://netzoo.s3.us-east-2.amazonaws.com/netZooR/tutorial_datasets/c2.cp.kegg.v7.0.symbols.gmt")
+system("curl -O  https://netzoo.s3.us-east-2.amazonaws.com/netZooR/tutorial_datasets/TutorialOTTER/c2.cp.kegg.v7.0.symbols.gmt")
 pathways <- gmtPathways("./c2.cp.kegg.v7.0.symbols.gmt")
 # To retrieve biological-relevant processes, we will load and use the complete ranked gene list (consisting of 26,077 out of 27,174 genes). The in-degree difference has been calculated based on the complete networks instead of the subnetworks, which we constructed in this tutorial as small examples (with reduced run time).
-system("curl -O  https://netzoo.s3.us-east-2.amazonaws.com/netZooR/tutorial_datasets/lclWB_indegreeDifference_otter.txt")
+system("curl -O  https://netzoo.s3.us-east-2.amazonaws.com/netZooR/tutorial_datasets/TutorialOTTER/lclWB_indegreeDifference_otter.txt")
 degreeDiff_all <- read.delim("./lclWB_indegreeDifference_otter.txt",stringsAsFactors = F,header=F)
 degreeDiff_all <- setNames(degreeDiff_all[,2], degreeDiff_all[,1])
 fgseaRes <- fgsea(pathways, degreeDiff_all, minSize=15, maxSize=500, nperm=1000)

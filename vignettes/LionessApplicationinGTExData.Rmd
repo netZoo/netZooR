@@ -51,7 +51,7 @@ Let's take a look at the networks:
 
 ```{r}
 # download a subset of LIONESS networks from netZooR AWS Bucket to working directory.
-system("curl -O  https://netzoo.s3.us-east-2.amazonaws.com/netZooR/tutorial_datasets/lioness_coloncancer_subset.txt")
+system("curl -O  https://netzoo.s3.us-east-2.amazonaws.com/netZooR/tutorial_datasets/LionessApplicationinGTExData/lioness_coloncancer_subset.txt")
 lioness <- read.delim("./lioness_coloncancer_subset.txt",stringsAsFactors = F, check.names = F)
 head(lioness[,1:5])
 # Add row names as "TF_gene" and remove columns 1 and 2 with TF and gene name
@@ -62,7 +62,7 @@ rownames(lioness) <- apply(lioness, 1, function(x){
 lioness <- lioness[,-(1:2)]
 head(lioness[,1:5])
 # Load the complete gene in-degree (sum of all edge weights for each gene) and clinical data stored as an expression set
-system("curl -O  https://netzoo.s3.us-east-2.amazonaws.com/netZooR/tutorial_datasets/inDegree_allEdges_coloncancer.rdata")
+system("curl -O  https://netzoo.s3.us-east-2.amazonaws.com/netZooR/tutorial_datasets/LionessApplicationinGTExData/inDegree_allEdges_coloncancer.rdata")
 load("./inDegree_allEdges_coloncancer.rdata")
 # Clinical information
 pData(obj1)[1:5,30:35]
@@ -126,7 +126,7 @@ Well will use the fgsea package to perform gene set enrichment analysis. We need
 
 ## Run fgsea
 ```{r,warning=FALSE, message=FALSE}
-system("curl -O  https://netzoo.s3.us-east-2.amazonaws.com/netZooR/tutorial_datasets/c2.cp.kegg.v7.0.symbols.gmt")
+system("curl -O  https://netzoo.s3.us-east-2.amazonaws.com/netZooR/tutorial_datasets/LionessApplicationinGTExData/c2.cp.kegg.v7.0.symbols.gmt")
 pathways <- gmtPathways("./c2.cp.kegg.v7.0.symbols.gmt")
 fgseaRes <- fgsea(pathways, indegree_rank, minSize=15, maxSize=500, nperm=1000)
 head(fgseaRes)
