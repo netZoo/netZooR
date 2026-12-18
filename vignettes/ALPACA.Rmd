@@ -29,10 +29,9 @@ vignette("ALPACA",package="netZooR")
 \section{A simple example with two node groups}
 We will show how ALPACA can find changes in modular structure between two simulated networks. The networks both have 20 regulator nodes and 80 target nodes. The baseline network consists of two groups that are strongly connected to each other, whereas the perturbed network has weaker connections between the two groups. The two groups consist of nodes {A1-A10,B1-B40} and {A11-A20,B41-B80}. Contrasting the two networks using ALPACA identifies these two groups as being the modules that best characterize the perturbation.
 
-These simulated networks is available in our public AWS S3 bucket. Change the preferred working directory to store the Example_2comm.txt file, otherwise the store directory is current working directory.
+These simulated networks ship with netZooR in the file Example_2comm.txt.
 ```{r}
-system("curl -O  https://netzoo.s3.us-east-2.amazonaws.com/netZooR/tutorial_datasets/Example_2comm.txt")
-simp.mat <- read.table("./Example_2comm.txt",header=TRUE) 
+simp.mat <- read.table(system.file("extdata", "Example_2comm.txt", package = "netZooR", mustWork = TRUE), header = TRUE)
 ```
 
 

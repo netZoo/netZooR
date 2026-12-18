@@ -7,7 +7,8 @@ test_that("sourcePPI works", {
                           nrow=6, byrow=T),stringsAsFactors=FALSE)
   # STRINGdb Version 10
   if(R.Version()$major=="3"){
-    suppressWarnings(load("./testDataset.RData"))
+    netzoo_download("unittest_datasets/source.PPI/source.PPI.RData")
+    suppressWarnings(load("./source.PPI.RData"))
     actual_PPI_V10 <- sourcePPI(tf,"10",83332)
     ppiV10$from = as.factor(ppiV10$from)
     ppiV10$to = as.factor(ppiV10$to)
@@ -21,7 +22,8 @@ test_that("sourcePPI works", {
                          score = as.character(rep(1, 4)))
     if (getRversion() < "4.6.0") {
       # For R versions less than 4.6.0, compare to the old string.
-      suppressWarnings(load("./testDataset.RData"))
+      netzoo_download("unittest_datasets/source.PPI/source.PPI.RData")
+      suppressWarnings(load("./source.PPI.RData"))
     }
     expect_equal(actual_PPI_V11, ppiV11)
   }

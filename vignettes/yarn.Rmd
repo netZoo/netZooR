@@ -41,8 +41,7 @@ We will make use of the `skin` dataset for examples. The `skin` dataset is a sma
 
 ```{r,echo=FALSE,include=FALSE}
 library(netZooR)
-download.file("https://netzoo.s3.us-east-2.amazonaws.com/netZooR/unittest_datasets/yarn/skin.rdata","skin.rdata")
-load("skin.rdata")
+data(skin)
 ```
 ```{r}
 skin
@@ -60,7 +59,7 @@ library(netZooR)
 For computational reasons we load the sample skin data instead of having the user download the 
 ```R
 library(netZooR)
-load("skin.rdata")
+data(skin)
 ```
 
 2. Check mis-annotation of gender or other phenotypes using group-specific genes
