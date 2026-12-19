@@ -181,6 +181,10 @@ pathways <- gmtPathways("./c2.cp.kegg.v7.0.symbols.gmt")
 system("curl -O  https://netzoo.s3.us-east-2.amazonaws.com/netZooR/tutorial_datasets/TutorialOTTER/lclWB_indegreeDifference_otter.txt")
 degreeDiff_all <- read.delim("./lclWB_indegreeDifference_otter.txt",stringsAsFactors = F,header=F)
 degreeDiff_all <- setNames(degreeDiff_all[,2], degreeDiff_all[,1])
+# fgsea needs unique gene names. LINC01238 and LINC01505 are listed twice with different
+# values; neither is in a KEGG pathway, so drop both.
+dup <- unique(names(degreeDiff_all)[duplicated(names(degreeDiff_all))])
+degreeDiff_all <- degreeDiff_all[!names(degreeDiff_all) %in% dup]
 fgseaRes <- fgsea(pathways, degreeDiff_all, minSize=15, maxSize=500, nperm=1000)
 head(fgseaRes)
 # Subset to pathways with FDR < 0.05
