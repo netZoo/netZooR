@@ -478,24 +478,34 @@ test_that('domonster runs on toy PANDA data', {
   rownames(control_grn) <- paste0('tf', 1:5)
   
   testthat::expect_no_error(domonster(exp_grn, control_grn, numMaxCores = 1, logging = FALSE))
-  
-  # # more robust test using the pandaToyData that is unexplainably failing the github checks
-  # pandaResult_exp <- panda(pandaToyData$motif, pandaToyData$expression[,1:25], pandaToyData$ppi)
-  # pandaResult_control <- panda(pandaToyData$motif, pandaToyData$expression[,26:50], pandaToyData$ppi)
-  # 
-  # # function takes both panda objects and matrices, or a mixture
-  # set.seed(123)
-  # monster_res1 <- domonster(pandaResult_exp, pandaResult_control, numMaxCores = 1)
-  # 
-  # set.seed(123)
-  # monster_res2 <- domonster(pandaResult_exp@regNet, pandaResult_control@regNet, numMaxCores = 1)
-  # 
-  # set.seed(123)
-  # monster_res3 <- domonster(pandaResult_exp@regNet, pandaResult_control, numMaxCores = 1)
-  # 
-  # # these should all yield same result; confirming they are the same
-  # expect_equal(monster_res1, monster_res2, tolerance=1e-15) 
-  # expect_equal(monster_res1, monster_res3, tolerance=1e-15) 
+})
+
+test_that("domonster accepts pandaR results", {
+  # pandaR from Bioconductor returns class "panda" and pandaR from GitHub
+  # returns class "pandaObj". domonster() must take the regNet slot of either.
+  # A 100-gene subset of pandaToyData keeps panda() under a second.
+  toy <- pandaR::pandaToyData
+  genes <- rownames(toy$expression)[1:100]
+  motif <- toy$motif[toy$motif[, 2] %in% genes, ]
+  ppi <- toy$ppi[toy$ppi[, 1] %in% motif[, 1] & toy$ppi[, 2] %in% motif[, 1], ]
+  pandaExp <- pandaR::panda(motif, toy$expression[genes, 1:25], ppi)
+  pandaControl <- pandaR::panda(motif, toy$expression[genes, 26:50], ppi)
+
+  runMonster <- function(exp_graph, control_graph){
+    set.seed(123)
+    domonster(exp_graph, control_graph, nullPerms = 5, numMaxCores = 1,
+              logging = FALSE)
+  }
+  fromMatrices <- runMonster(pandaExp@regNet, pandaControl@regNet)
+  expect_equal(dim(fromMatrices@tm), c(nrow(pandaExp@regNet), nrow(pandaExp@regNet)))
+  expect_equal(runMonster(pandaExp, pandaControl), fromMatrices)
+  expect_equal(runMonster(pandaExp@regNet, pandaControl), fromMatrices)
+
+  # spider() and puma() return netZooR's own class "panda", made by the
+  # package's internal pandaObj().
+  expect_equal(runMonster(pandaObj(regNet = pandaExp@regNet),
+                          pandaObj(regNet = pandaControl@regNet)),
+               fromMatrices)
 })
 
 test_that("monsterCheckDataType() converts data.frame to matrix", {
