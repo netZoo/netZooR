@@ -402,7 +402,6 @@ test_that("[BLOBFISH] RunBLOBFISH() function yields expected results",{
   expect_error(RunBLOBFISH(geneSet = "g1", networks = list(data.frame(tf = NA, gene = NA, score = NA)), 
                            alpha = 1, hopConstraint = 4, nullDistribution = "hi"), "nullDistribution must be numeric.")
 })
-
 test_that("[BLOBFISH] PlotNetwork() generates a plot without error", {
   network <- data.frame(
     tf = c("tf1", "tf2", "tf2", "tf3"),
@@ -415,7 +414,6 @@ test_that("[BLOBFISH] PlotNetwork() generates a plot without error", {
   )
   graphics.off()
 })
-
 test_that("[BLOBFISH] PlotNetwork() with custom colors", {
   network <- data.frame(
     tf = c("tf1", "tf2", "tf2", "tf3"),
@@ -430,7 +428,6 @@ test_that("[BLOBFISH] PlotNetwork() with custom colors", {
   )
   graphics.off()
 })
-
 test_that("[BLOBFISH] CalculatePValues() with verbose=FALSE works", {
   skip_if_not_installed("matrixTests")
   set.seed(42)
@@ -531,4 +528,205 @@ test_that("[BLOBFISH] GenerateNullPANDADistribution() function yields expected r
                                        sampSize = 10, numberOfPandas = numPandas, outputType = "network")
   expect_equal(rownames(net), paste(net[,1], net[,2], sep = "__"))
   expect_equal(colnames(net), c("tf", "gene", paste0("net", 1:numPandas)))
+})
+test_that("[BLOBFISH] evaluateSubnetworkAgainstNull() function yields expected results",{
+  
+  # Check installation.
+  skip_if_not_installed("rhdf5")
+  skip_if_not_installed("reshape2")
+  
+  # Save null PANDA distribution.
+  toyPPIpath <- system.file("extdata", "toy_ppi_prior.txt", package = "netZooR", mustWork = TRUE)
+  toyPriorPath <- system.file("extdata", "toy_motif_prior.txt", package = "netZooR", mustWork = TRUE)
+  nullDistribPath <- paste0(system.file("extdata", package = "netZooR", mustWork = TRUE), "/toy_null.h5")
+  nullDistribWrongPath1 <- paste0(system.file("extdata", package = "netZooR", mustWork = TRUE), "/toy_null_wrong1.h5")
+  nullDistribWrongPath2 <- paste0(system.file("extdata", package = "netZooR", mustWork = TRUE), "/toy_null_wrong2.RDS")
+  pval <- paste0(system.file("extdata", package = "netZooR", mustWork = TRUE), "/pval.RDS")
+  
+  colChar <- c("a", "b", "c")
+  colNum <- seq(1:3)
+  toyMotif <- read.table(toyPriorPath)
+  net <- GenerateNullPANDADistribution(ppiFile = toyPPIpath, motifFile = toyPriorPath, 
+                                       sampSize = 10, numberOfPandas = 10, outputType = "network")
+  SaveNullPANDADistribution(net, nullDistribPath)
+  
+  # Save null PANDA distributions with incorrect formatting.
+  rhdf5::h5createFile(nullDistribWrongPath1)
+  rhdf5::h5createGroup(nullDistribWrongPath1, "matrices")
+  for(i in seq(3, ncol(networks))){
+    wide <- unclass(xtabs(score ~ tf + gene, data = data.frame(tf = networks[,1],
+                                                               gene = networks[,2],
+                                                               score = networks[,i])))
+    rhdf5::h5write(wide, nullDistribWrongPath1, paste0("matrices/", as.character(i-2)))
+  }
+  saveRDS(net, nullDistribWrongPath2)
+  
+  # Create a toy network.
+  startingNetwork <- toyMotif
+  startingNetwork[,3] <- c(rep(c(-3, 3, 5, -5, 0, 4, 0.0005, -0.5, 0, 0.0005, -1, 4, 0.0005, -2, 5, 3), 2),
+                            c(5, 5, 5, 5))
+  toyNetwork <- unclass(xtabs(score ~ tf + gene, data = data.frame(tf = startingNetwork[,1],
+                                                                   gene = startingNetwork[,2],
+                                                                   score = startingNetwork[,3])))
+  shortNetwork <- toyNetwork[1:4,]
+  wrongNetwork1 <- toyNetwork
+  rownames(wrongNetwork1) <- paste0("a", 1:nrow(wrongNetwork1))
+  colnames(wrongNetwork1) <- paste0("a", 1:ncol(wrongNetwork1))
+  
+  # Check that the file exists and is correctly formatted.
+  expect_error(evaluateSubnetworkAgainstNull(file = nullDistribWrongPath1, 
+                                network = startingNetwork, 
+                                logging = FALSE, 
+                                n = 5, 
+                                pvalFile = , alpha = 0.05,
+                                adjustmentMethod = "none"),
+               "H5 file must contain a matrices group with tfs and genes")
+  expect_error(evaluateSubnetworkAgainstNull(file = nullDistribWrongPath2, 
+                                             network = startingNetwork, 
+                                             logging = FALSE, 
+                                             n = 5, 
+                                             pvalFile = , alpha = 0.05,
+                                             adjustmentMethod = "none"),
+               "H5 file must contain a matrices group with tfs and genes")
+  
+  # Check that the network exists and is correctly formatted.
+  expect_error(evaluateSubnetworkAgainstNull(file = nullDistribPath, 
+                                       network = wrongNetwork1, 
+                                       logging = FALSE, 
+                                       n = 5, 
+                                       pvalFile = pval, 
+                                       alpha = 0.05,
+                                       adjustmentMethod = "none"),
+               "No row or column names overlap between null networks and the input network")
+  
+  # Test invalid values of n.
+  expect_error(evaluateSubnetworkAgainstNull(file = nullDistribPath, 
+                                             network = toyNetwork, 
+                                             logging = FALSE, 
+                                             n = 11, 
+                                             pvalFile = pval, 
+                                             alpha = 0.05,
+                                             adjustmentMethod = "none"),
+               "n is greater than the number of null networks")
+  expect_error(evaluateSubnetworkAgainstNull(file = nullDistribPath, 
+                                             network = toyNetwork, 
+                                             logging = FALSE, 
+                                             n = 0, 
+                                             pvalFile = pval, 
+                                             alpha = 0.05,
+                                             adjustmentMethod = "none"),
+               "n is outside the range of acceptable values \\(integers of at least 3\\)")
+  expect_error(evaluateSubnetworkAgainstNull(file = nullDistribPath, 
+                                             network = toyNetwork, 
+                                             logging = FALSE, 
+                                             n = 0.5, 
+                                             pvalFile = pval, 
+                                             alpha = 0.05,
+                                             adjustmentMethod = "none"),
+               "n is outside the range of acceptable values \\(integers of at least 3\\)")
+  expect_error(evaluateSubnetworkAgainstNull(file = nullDistribPath, 
+                                             network = toyNetwork, 
+                                             logging = FALSE, 
+                                             n = 0.5, 
+                                             pvalFile = pval, 
+                                             alpha = 2,
+                                             adjustmentMethod = "none"),
+               "n is outside the range of acceptable values \\(integers of at least 3\\)")
+  
+  # Test invalid p-value file.
+  expect_error(evaluateSubnetworkAgainstNull(file = nullDistribPath, 
+                                       network = toyNetwork, 
+                                       logging = FALSE, 
+                                       n = 5, 
+                                       pvalFile = "ai[fjoadpi/safpjdsiajfpidjsa.txt", 
+                                       alpha = 0.05,
+                                       adjustmentMethod = "none"),
+               "p-value file invalid")
+  
+  # Test invalid p-value adjustment method.
+  expect_error(evaluateSubnetworkAgainstNull(file = nullDistribPath, 
+                                             network = toyNetwork, 
+                                             logging = FALSE, 
+                                             n = 5, 
+                                             pvalFile = pval, 
+                                             alpha = 0.05,
+                                             adjustmentMethod = "Schmitzfield-Chan"),
+               "'arg' should be one of “holm”, “hochberg”, “hommel”, “bonferroni”, “BH”, “BY”, “fdr”, “none”")
+  
+  # Test invalid alpha.
+  expect_error(evaluateSubnetworkAgainstNull(file = nullDistribPath, 
+                                             network = toyNetwork, 
+                                             logging = FALSE, 
+                                             n = 5, 
+                                             pvalFile = pval, 
+                                             alpha = -1,
+                                             adjustmentMethod = "none"),
+               "alpha must be between 0 and 1")
+  # Test invalid alpha.
+  expect_error(evaluateSubnetworkAgainstNull(file = nullDistribPath, 
+                                             network = toyNetwork, 
+                                             logging = FALSE, 
+                                             n = 5, 
+                                             pvalFile = pval, 
+                                             alpha = 2,
+                                             adjustmentMethod = "none"),
+               "alpha must be between 0 and 1")
+  
+  # Evaluate the subnetwork with various input types, with and without adjustment, 
+  # with and without logging, and with and without the pvalue file.
+  res <- evaluateSubnetworkAgainstNull(file = nullDistribPath, 
+                                             network = toyNetwork, 
+                                             logging = FALSE, 
+                                             n = 5, 
+                                             pvalFile = pval, 
+                                             alpha = 0.2,
+                                             adjustmentMethod = "none")
+  expect_identical(rownames(res), rownames(toyNetwork))
+  expect_identical(colnames(res), colnames(toyNetwork))
+  expect_all_equal(res[which(toyNetwork > 2)], 1)
+  expect_all_equal(res[which(toyNetwork < -1)], 0)
+  expect_true(file.exists(pval))
+  unlink(pval)
+  
+  res <- evaluateSubnetworkAgainstNull(file = nullDistribPath, 
+                                       network = toyNetwork, 
+                                       logging = FALSE, 
+                                       n = 10, 
+                                       pvalFile = pval, 
+                                       alpha = 0.1,
+                                       adjustmentMethod = "none")
+  expect_identical(rownames(res), rownames(toyNetwork))
+  expect_identical(colnames(res), colnames(toyNetwork))
+  expect_all_equal(res[which(toyNetwork > 2)], 1)
+  expect_all_equal(res[which(toyNetwork < -1)], 0)
+  expect_true(file.exists(pval))
+  unlink(pval)
+  
+  res <- evaluateSubnetworkAgainstNull(file = nullDistribPath, 
+                                       network = toyNetwork, 
+                                       logging = FALSE, 
+                                       n = 10, 
+                                       pvalFile = pval, 
+                                       alpha = 0.1,
+                                       adjustmentMethod = "bonferroni")
+  expect_identical(rownames(res), rownames(toyNetwork))
+  expect_identical(colnames(res), colnames(toyNetwork))
+  expect_all_equal(res[which(toyNetwork < 10)], 0)
+  expect_true(file.exists(pval))
+  unlink(pval)
+  
+  expect_output(evaluateSubnetworkAgainstNull(file = nullDistribPath, 
+                                               network = toyNetwork, 
+                                               logging = TRUE, 
+                                               n = 10, 
+                                               pvalFile = pval, 
+                                               alpha = 0.1,
+                                               adjustmentMethod = "none"),
+                 "Calculating distribution of nulls - network 1")
+  
+  # Remove all files.
+  unlink(pval)
+  unlink(nullDistribPath)
+  unlink(nullDistribWrongPath1)
+  unlink(nullDistribWrongPath2)
 })

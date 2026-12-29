@@ -80,7 +80,7 @@ RunBLOBFISH <- function(geneSet, networks, alpha, hopConstraint, nullDistributio
 #' of null edge weights. Another acceptable output is "network", which outputs an edge list
 #' with the edge values across all null networks. Use "vector" if you wish to filter
 #' edge weights agnostic of TF-gene pair and "network" if you wish to account for a
-#' TF-gene pair's proximity to the prior.
+#' TF-gene pair's proximity to the prior. Use "h5" if you want to save the network as an h5 file.
 #' @export
 GenerateNullPANDADistribution <- function(ppiFile, motifFile, sampSize = 20,
                                           numberOfPandas = 10, outputType = "vector"){
@@ -191,6 +191,30 @@ GenerateNullPANDADistribution <- function(ppiFile, motifFile, sampSize = 20,
 
   # Return the null.
   return(finalNull)
+}
+
+#' Save the null distribution to an h5 file containing the groups "matrices".
+#' Within this group, the number of matrices should be equal to the number of null
+#' networks. Each matrix should also contain TF and gene labels.
+#' @param networks Null networks generated using GenerateNullPANDADistribution
+#' @param h5File Location where you wish to save the H5 file.
+#' @export
+SaveNullPANDADistribution <- function(networks, h5File){
+  rhdf5::h5createFile(h5File)
+  rhdf5::h5createGroup(h5File, "matrices")
+  
+  # Make a list of networks.
+  for(i in seq(3, ncol(networks))){
+    wide <- unclass(xtabs(score ~ tf + gene, data = data.frame(tf = networks[,1],
+                                                               gene = networks[,2],
+                                                               score = networks[,i])))
+    
+    if(i == 3){
+      rhdf5::h5write(rownames(wide), h5File, paste0("matrices/tfs"))
+      rhdf5::h5write(colnames(wide), h5File, paste0("matrices/genes"))
+    }
+    rhdf5::h5write(wide, h5File, paste0("matrices/", as.character(i-2)))
+  }
 }
 
 #' Find the subnetwork of significant edges connecting the genes.
@@ -726,4 +750,90 @@ PlotNetwork <- function(network, genesOfInterest,
   }else{
     igraph::plot.igraph(graph, vertex.label = labels)
   }
- }
+}
+
+#' Calculates and outputs empirical p-values for a single network based on null models.
+#' @param file The file containing the null networks
+#' @param network The input network, either a matrix with TFs in rows and genes in columns or
+#' a list with TF names in the first column, gene names in the second, and scores in the third.
+#' @param logging Whether or not to print logging messages (default is TRUE)
+#' @param n Number of null networks to include in your analysis. Must be less than the
+#' number of networks in the file.
+#' @param pvalFile File where you wish to store the calculated p-values. Must be RDS,
+#' and the directory must exist.
+#' @param alpha p-value cutoff for binarization.
+#' @param adjustmentMethod Method for p-value adjustment. Default is "none". Any method
+#' available from p.adjust should work.
+#' @export
+evaluateSubnetworkAgainstNull <- function(file, network, logging = TRUE, n, pvalFile, alpha = 0.05,
+                                          adjustmentMethod = "none"){
+  
+  if (!requireNamespace("rhdf5", quietly = TRUE)) {
+    stop("Package 'rhdf5' is required for reading the null networks.\n",
+         "Install using BiocManager::install('rhdf5')", call. = FALSE)
+  }
+  if (!requireNamespace("reshape2", quietly = TRUE)) {
+    stop("Package 'reshape2' is required for reformatting the network.\n",
+         "Install using install.packages('reshape2')", call. = FALSE)
+  }
+  
+  # Check n.
+  if(n < 3 || n %% 1 != 0){
+    stop("n is outside the range of acceptable values (integers of at least 3)")
+  }
+  
+  # Check alpha.
+  if(alpha < 0 || alpha > 1){
+    stop("alpha must be between 0 and 1")
+  }
+  
+  # Open the file and extract the relevant columns.
+  tryCatch({
+    tf <- rhdf5::h5read(file, "matrices/tfs")
+    gene <- rhdf5::h5read(file, "matrices/genes")
+  }, error = function(cond){
+    stop("H5 file must contain a matrices group with tfs and genes")
+  })
+  sharedTF <- rownames(network)[rownames(network) %in% tf]
+  sharedGene <- colnames(network)[colnames(network) %in% gene]
+  if(length(sharedTF) == 0 || length(sharedGene) == 0){
+    stop("No row or column names overlap between null networks and the input network")
+  }
+  networkShared <- network[sharedTF, sharedGene]
+  tfLoc <- unlist(lapply(sharedTF, function(tfi){return(which(tf == tfi))}))
+  geneLoc <- unlist(lapply(sharedGene, function(genei){return(which(gene == genei))}))
+  
+  # For each entry in your matrix, count the number of null networks with a greater value.
+  r <- matrix(rep(0, nrow(networkShared) * ncol(networkShared)), nrow = nrow(networkShared))
+  rownames(r) <- rownames(networkShared)
+  colnames(r) <- colnames(networkShared)
+  for(i in (seq_len(n))){
+    if(logging == TRUE){
+      print(paste("Calculating distribution of nulls - network", i))
+    }
+    tryCatch({
+      nullMat <- rhdf5::h5read(file, paste0("matrices/", i))
+      nullMatShared <- nullMat[tfLoc, geneLoc]
+      whichGreater <- which(nullMatShared > networkShared)
+      r[whichGreater] <- r[whichGreater] + 1
+    }, error = function(cond){
+      stop("n is greater than the number of null networks")
+    })
+  } 
+  
+  # Calculate empirical p-value.
+  empiricalP <- (r + 1) / (n + 1)
+  empiricalPAdj <- stats::p.adjust(empiricalP, method = adjustmentMethod)
+  tryCatch({
+    saveRDS(empiricalPAdj, pvalFile)
+  }, warning = function(cond){
+    stop("p-value file invalid")
+  })
+  
+  # Return binarized network.
+  binNet <- matrix(rep(0, nrow(networkShared) * ncol(networkShared)), nrow = nrow(networkShared))
+  rownames(binNet) <- rownames(networkShared)
+  colnames(binNet) <- colnames(networkShared)
+  binNet[which(empiricalPAdj < alpha)] <- 1
+  return(binNet)
+}
