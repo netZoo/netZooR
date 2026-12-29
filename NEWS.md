@@ -1,3 +1,11 @@
+CHANGES IN THE DEVELOPMENT VERSION (after 1.8.1)
+--------------------------
+
+    - Fix for EGRET: runEgret multiplied the eQTL effects by the QBiC effect size (negative), which raised the
+      prior of the edges with a disruptive variant. It now uses the QBiC effect of the publication (1 or 0) and
+      lowers them. Networks computed with runEgret in earlier versions change.
+
+
 CHANGES IN VERSION 1.6.1
 --------------------------
 

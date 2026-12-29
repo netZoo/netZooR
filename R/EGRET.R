@@ -12,7 +12,9 @@
 #'  TF, gene, variant position,variant chromosome, eQTL beta value.
 #' @param q     : Data frame of QBiC predictions of the effect of eQTL variants on TF binding. Each row represents an 
 #' eQTL variant with a predicted negative (disruptive) effect on the binding of the TF corresponding to the motif in which the eQTL variant 
-#' resides. Colums are: eQTL variant as chr[chrNum]_position, TF, adjacent eGene, QBiC binding effect size and QBiC binding effect (should be negative)  
+#' resides. Columns are: eQTL variant as chr[chrNum]_position, TF, adjacent eGene, QBiC binding effect size (should be negative) and, optionally, 
+#' the QBiC effect used in the prior: 1 if the variant significantly disrupts the binding of the TF, 0 otherwise. Without this fifth column, 
+#' the effect is 1 for each variant with a negative effect size.
 #' @param m : Motif prior data frame. Each row represents an edge in the bipartite motif prior, with columns TF, gene and edge weight. 
 #' The edge weight should be 1 or 0 based on the presence/absence of the TF motif in the promoter region of the gene.
 #' @param p : PPI network data frame. Each row represents an edgem with columns TF, TF and interaction weight.
@@ -22,6 +24,9 @@
 #' @param t   : A string containing a name for the EGRET run. Output files will be labelled with this tag.
 #'
 #' Outputs:
+#' The weight of each edge of the motif prior is reduced by the sum, over the variants of the individual on that edge, of 
+#' |QBiC effect x alternate allele count x eQTL beta value| (Weighill et al., Genome Research 2022, Supplemental Notes S2 and S3).
+#'
 #' @return EGRET    : Predicted genotye-specific gene regulatory network saved as tag_egret.RData
 #' @return BASELINE : A Baseline (PANDA) genotype-agnostic gene regulatory network saved as tag_panda.RData
 #'
@@ -87,10 +92,17 @@ runEgret <- function(b,v,q,m,e,p,g,t){
   ppiFiltered <- ppi[((ppi$V1 %in% expressedGeneNames) & (ppi$V2 %in% expressedGeneNames)),]
   colnames(qtl) <- c("tf",	"gene", "snpPos",	"chr",	"effect")
   qtl$snpID <- paste0(qtl$chr,"_",qtl$snpPos)
-  colnames(qbic) <- c("snpID",	"tf",	"gene",	"qbicEffectSize")
+  # qbicEffect is the q of the publication: 1 for a variant that significantly disrupts the binding, 0 otherwise.
+  # A table without this column lists such variants only, which are those with a negative effect size.
+  if (!ncol(qbic) %in% c(4, 5)) {
+    stop("The QBiC table (q) should have four or five columns: variant, TF, gene, effect size and, optionally, effect (1 or 0).")
+  }
+  colnames(qbic) <- c("snpID",	"tf",	"gene",	"qbicEffectSize",	"qbicEffect")[seq_len(ncol(qbic))]
+  if (ncol(qbic) == 4) {
+    qbic$qbicEffect <- as.numeric(qbic$qbicEffectSize < 0)
+  }
   maxabs <- function(x){
-    location <- which(abs(x) == max(abs(x)))
-    return(x[location])
+    return(x[which.max(abs(x))])
   }
   qbic_uniq <- dplyr::distinct(qbic)
   qbic_uniq$catid <- paste0(qbic_uniq$snpID,qbic_uniq$tf,qbic_uniq$gene,qbic_uniq$qbicEffectSize)
@@ -118,7 +130,7 @@ runEgret <- function(b,v,q,m,e,p,g,t){
   QTL_tf_gene_pairs$qbicEffect <- qbic_ag$qbicEffect[match(QTL_tf_gene_pairs$qtlTF, qbic_ag$snpTF)]
   QTL_tf_gene_pairs$absQbicEffectSize <- qbic_ag$absQbicEffectSize[match(QTL_tf_gene_pairs$qtlTF, qbic_ag$snpTF)]
   QTL_tf_gene_pairs[is.na(QTL_tf_gene_pairs)] <- 0
-  QTL_tf_gene_pairs$absQtlQffect_altAlleleCount_qbicEffect <- abs(QTL_tf_gene_pairs$effect) * QTL_tf_gene_pairs$alt_allele_count * QTL_tf_gene_pairs$qbicEffect
+  QTL_tf_gene_pairs$absQtlQffect_altAlleleCount_qbicEffect <- abs(QTL_tf_gene_pairs$effect * QTL_tf_gene_pairs$alt_allele_count * QTL_tf_gene_pairs$qbicEffect)
   QTL_tf_gene_pairs$edgeID <- paste0(QTL_tf_gene_pairs$tf,QTL_tf_gene_pairs$gene)
   mods <- unique(QTL_tf_gene_pairs[,c(1,2)])
   mods$edgeID <- paste0(mods$tf,mods$gene)
