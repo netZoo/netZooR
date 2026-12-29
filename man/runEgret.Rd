@@ -14,7 +14,9 @@ TF, gene, variant position,variant chromosome, eQTL beta value.}
 
 \item{q}{: Data frame of QBiC predictions of the effect of eQTL variants on TF binding. Each row represents an 
 eQTL variant with a predicted negative (disruptive) effect on the binding of the TF corresponding to the motif in which the eQTL variant 
-resides. Colums are: eQTL variant as chr[chrNum]_position, TF, adjacent eGene, QBiC binding effect size and QBiC binding effect (should be negative)}
+resides. Columns are: eQTL variant as chr[chrNum]_position, TF, adjacent eGene, QBiC binding effect size (should be negative) and, optionally, 
+the QBiC effect used in the prior: 1 if the variant significantly disrupts the binding of the TF, 0 otherwise. Without this fifth column, 
+the effect is 1 for each variant with a negative effect size.}
 
 \item{m}{: Motif prior data frame. Each row represents an edge in the bipartite motif prior, with columns TF, gene and edge weight. 
 The edge weight should be 1 or 0 based on the presence/absence of the TF motif in the promoter region of the gene.}
@@ -28,7 +30,9 @@ The first column should contain gene IDs.}
 
 \item{t}{: A string containing a name for the EGRET run. Output files will be labelled with this tag.
 
-Outputs:}
+Outputs:
+The weight of each edge of the motif prior is reduced by the sum, over the variants of the individual on that edge, of 
+|QBiC effect x alternate allele count x eQTL beta value| (Weighill et al., Genome Research 2022, Supplemental Notes S2 and S3).}
 }
 \value{
 EGRET    : Predicted genotye-specific gene regulatory network saved as tag_egret.RData
