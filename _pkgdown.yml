@@ -27,8 +27,6 @@ reference:
   - pandaToCondorObject
   - pandaToAlpaca
   - pandaDiffEdges
-  - visPandaInCytoscape
-  - createPandaStyle
 
 - title: CONDOR
   desc: All functions of CONDOR
@@ -57,6 +55,11 @@ reference:
   desc: All functions of MONSTER
   contents:
   - starts_with("monster")
+  - domonster
+  - CalculateOneTransitionMatrix
+  - CalculateTransitionMatricesFromFile
+  - GenerateNullFromControl
+  - GeneratePermutationNull
 
 - title: OTTER
   desc: OTTER functions
@@ -128,6 +131,58 @@ reference:
   - FindConnectionsForAllHopCounts
   - PlotNetwork
 
+- title: UNAGI
+  desc: UNAGI functions
+  contents:
+  - RunUNAGI
+  - BreadthFirstSearchU
+  - FindEdgesForHopU
+  - FindConnectionsForAllHopCountsU
+  - GetConnectingSubnetworkHelper
+  - PlotNetworkU
+
+- title: SEAHORSE
+  desc: SEAHORSE functions
+  contents:
+  - seahorse
+  - seahorseFormatForUI
+  - computeCorrelations
+  - computeCorrelationsNetwork
+  - computeLinearRegression
+  - computeLinearRegressionNetwork
+  - computePhenotypeCorrelations
+  - spearmanPFromRho
+  - networkANOVA
+  - networkChisq
+  - networkContinuous
+  - networkTTest
+  - phenotype_anova
+  - phenotype_chisq
+  - phenotype_cor
+  - phenotype_ffs
+  - phenotype_ttest
+  - gsea_continuous
+  - gsea_dichotomous
+  - gsea_nominal
+  - plotAssociation
+  - plotBoxplot
+  - plotHeat
+  - plotScatter
+  - rugPlot
+  - summaryHistogramGene
+  - summaryHistogramPhenotype
+  - formatTissueNames
+  - writeExpression
+  - writeGeneGene
+  - writeMapping
+  - writePathwayEnrichment
+  - writePhenotype
+  - writePhenotypeGeneAssociations
+  - writePhenotypePhenotypeAssociations
+  - writeSigTable
+  - writeTable
+  - writeToGz
+
 - title: YARN
   desc: YARN functions
   contents:
@@ -150,7 +205,6 @@ reference:
 - title: Plotting functions
   desc: function to plot the networks and community structures.
   contents:
-  - createPandaStyle
   - condorPlotCommunities
   - condorPlotHeatmap
 
@@ -169,5 +223,5 @@ reference:
   - mut.ucec
   - exon.size
   - genes
-  - Bladder_data
-  - Skin_data
+  - bladder
+  - skin
