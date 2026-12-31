@@ -18,8 +18,6 @@ test_that("MONSTER function works", {
   # analyzes a bi-partite network by monsterTransformationMatrix() function with method "kabsch".
   #expect_equal(monsterTransformationMatrix(cc.net.1, cc.net.2,method = "kabsch"), monsterTM_kabsch, tolerance = 3e-3)
   
-  # to do: Add L1 method in test
-  
   data("monsterRes")
   monsterRes@logging <- FALSE
   
@@ -576,4 +574,52 @@ test_that("monsterTransformationMatrix() works with kabsch method", {
   expect_true(is.matrix(tm))
 })
 
+test_that("monsterTransformationMatrix() finds the same transitions with ols, orig and L1", {
+  skip_if_not_installed("penalized")
+  # In the final network, TF2 gains targets of TF1 and TF3 loses targets of TF4.
+  set.seed(1)
+  tfs <- paste0("TF", 1:6)
+  initial <- matrix(rnorm(6 * 400), nrow = 6,
+                    dimnames = list(tfs, paste0("gene", 1:400)))
+  transition <- diag(6)
+  transition[1, 2] <- 2
+  transition[4, 3] <- -1.5
+  final <- t(t(initial) %*% transition) + rnorm(6 * 400, sd = 0.05)
+  dimnames(final) <- dimnames(initial)
+  
+  # Initial TFs are in the rows of the transition matrix, final TFs in the columns.
+  expected <- transition - diag(6)
+  for (method in c("ols", "orig", "L1")) {
+    tm <- monsterTransformationMatrix(initial, final, method = method, logging = FALSE)
+    expect_lt(max(abs(tm - expected)), 0.1, label = paste("largest error with", method))
+    expect_identical(dimnames(tm), list(tfs, tfs), info = method)
+  }
+})
 
+test_that("monsterTransformationMatrix() recovers a known rotation with kabsch", {
+  set.seed(1)
+  tfs <- paste0("TF", 1:6)
+  initial <- matrix(rnorm(6 * 400), nrow = 6,
+                    dimnames = list(tfs, paste0("gene", 1:400)))
+  rotation <- qr.Q(qr(matrix(rnorm(36), nrow = 6)))
+  final <- t(t(initial) %*% rotation) + rnorm(6 * 400, sd = 0.05)
+  dimnames(final) <- dimnames(initial)
+
+  tm <- monsterTransformationMatrix(initial, final, method = "kabsch",
+                                    remove.diagonal = FALSE, logging = FALSE)
+  expect_lt(max(abs(tm - rotation)), 0.05)
+  expect_identical(dimnames(tm), list(tfs, tfs))
+})
+
+test_that("monsterTransformationMatrix() standardizes rows without transposing the matrix", {
+  set.seed(1)
+  tfs <- paste0("TF", 1:6)
+  initial <- matrix(rnorm(6 * 50), nrow = 6,
+                    dimnames = list(tfs, paste0("gene", 1:50)))
+  final <- initial + rnorm(6 * 50)
+
+  tm <- monsterTransformationMatrix(initial, final, remove.diagonal = FALSE, logging = FALSE)
+  standardized <- monsterTransformationMatrix(initial, final, standardize = TRUE,
+                                              remove.diagonal = FALSE, logging = FALSE)
+  expect_equal(standardized, tm / rowSums(abs(tm)))
+})

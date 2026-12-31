@@ -693,10 +693,12 @@ globalVariables("i")
 #' @param by.tfs logical indicating a transcription factor based transformation.    If 
 #' false, gives gene by gene transformation matrix
 #' @param remove.diagonal logical for returning a result containing 0s across the diagonal
-#' @param standardize logical indicating whether to standardize the rows and columns
+#' @param standardize logical indicating whether to divide each row of the transition matrix
+#' by the sum of its absolute values
 #' @param method character specifying which algorithm to use, default='ols'
 #' @param logging Whether or not to log progress (default = TRUE)
-#' @return matrix object corresponding to transition matrix
+#' @return matrix object corresponding to transition matrix, with the transcription factors of
+#' the starting network in rows and those of the final network in columns
 #' @import MASS
 #' @export
 #' @examples
@@ -754,7 +756,7 @@ monsterTransformationMatrix <- function(network.1, network.2, by.tfs=TRUE, stand
     net2.star <- vapply(seq_len(ncol(net1)), function(i,x,y){
       lm(y[,i]~x[,i])$resid
     }, x=net1, y=net2, FUN.VALUE = numeric(dim(net1)[1]))
-    tf.trans.matrix <- do.call(rbind, lapply(seq_len(ncol(net1)), function(i){
+    tf.trans.matrix <- do.call(cbind, lapply(seq_len(ncol(net1)), function(i){
       coef <- NULL
       utils::capture.output(
         l1 <- penalized::optL1(response = net2.star[,i], penalized = net1, fold=5, minlambda1=1, 
@@ -767,21 +769,21 @@ monsterTransformationMatrix <- function(network.1, network.2, by.tfs=TRUE, stand
       )
       return(coef)
     }))
-    colnames(tf.trans.matrix) <- rownames(tf.trans.matrix)
     if(logging == TRUE){
       print("Using L1 method")
     }
   }
   if (standardize){
-    tf.trans.matrix <- apply(tf.trans.matrix, 1, function(x){
+    tf.trans.matrix <- t(apply(tf.trans.matrix, 1, function(x){
       x/sum(abs(x))
-    })
+    }))
   }
   
   if (remove.diagonal){
     diag(tf.trans.matrix) <- 0
   }
-  colnames(tf.trans.matrix) <- rownames(tf.trans.matrix)
+  rownames(tf.trans.matrix) <- colnames(net1)
+  colnames(tf.trans.matrix) <- colnames(net1)
   return(tf.trans.matrix)
 }
 
@@ -793,7 +795,8 @@ kabsch <- function(P,Q){
   Q <- apply(Q,2,function(x){
     x - mean(x)
   })
-  covmat <- cov(P,Q)
+  # The rotation that takes P to Q comes from the covariance of Q with P, in this order.
+  covmat <- cov(Q,P)
   P.bar <- colMeans(P)
   Q.bar <- colMeans(Q)
   num.TFs <- ncol(P)        #n
