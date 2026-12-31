@@ -693,10 +693,12 @@ globalVariables("i")
 #' @param by.tfs logical indicating a transcription factor based transformation.    If 
 #' false, gives gene by gene transformation matrix
 #' @param remove.diagonal logical for returning a result containing 0s across the diagonal
-#' @param standardize logical indicating whether to standardize the rows and columns
+#' @param standardize logical indicating whether to divide each row of the transition matrix
+#' by the sum of its absolute values
 #' @param method character specifying which algorithm to use, default='ols'
 #' @param logging Whether or not to log progress (default = TRUE)
-#' @return matrix object corresponding to transition matrix
+#' @return matrix object corresponding to transition matrix, with the transcription factors of
+#' the starting network in rows and those of the final network in columns
 #' @import MASS
 #' @export
 #' @examples
@@ -772,9 +774,9 @@ monsterTransformationMatrix <- function(network.1, network.2, by.tfs=TRUE, stand
     }
   }
   if (standardize){
-    tf.trans.matrix <- apply(tf.trans.matrix, 1, function(x){
+    tf.trans.matrix <- t(apply(tf.trans.matrix, 1, function(x){
       x/sum(abs(x))
-    })
+    }))
   }
   
   if (remove.diagonal){
@@ -793,7 +795,8 @@ kabsch <- function(P,Q){
   Q <- apply(Q,2,function(x){
     x - mean(x)
   })
-  covmat <- cov(P,Q)
+  # The rotation that takes P to Q comes from the covariance of Q with P, in this order.
+  covmat <- cov(Q,P)
   P.bar <- colMeans(P)
   Q.bar <- colMeans(Q)
   num.TFs <- ncol(P)        #n

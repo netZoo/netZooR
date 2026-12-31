@@ -24,7 +24,8 @@ for the existence of edges between}
 \item{by.tfs}{logical indicating a transcription factor based transformation.    If 
 false, gives gene by gene transformation matrix}
 
-\item{standardize}{logical indicating whether to standardize the rows and columns}
+\item{standardize}{logical indicating whether to divide each row of the transition matrix
+by the sum of its absolute values}
 
 \item{remove.diagonal}{logical for returning a result containing 0s across the diagonal}
 
@@ -33,7 +34,8 @@ false, gives gene by gene transformation matrix}
 \item{logging}{Whether or not to log progress (default = TRUE)}
 }
 \value{
-matrix object corresponding to transition matrix
+matrix object corresponding to transition matrix, with the transcription factors of
+the starting network in rows and those of the final network in columns
 }
 \description{
 This function analyzes a bi-partite network.

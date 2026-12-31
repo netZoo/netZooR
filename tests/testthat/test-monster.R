@@ -595,3 +595,31 @@ test_that("monsterTransformationMatrix() finds the same transitions with ols, or
     expect_identical(dimnames(tm), list(tfs, tfs), info = method)
   }
 })
+
+test_that("monsterTransformationMatrix() recovers a known rotation with kabsch", {
+  set.seed(1)
+  tfs <- paste0("TF", 1:6)
+  initial <- matrix(rnorm(6 * 400), nrow = 6,
+                    dimnames = list(tfs, paste0("gene", 1:400)))
+  rotation <- qr.Q(qr(matrix(rnorm(36), nrow = 6)))
+  final <- t(t(initial) %*% rotation) + rnorm(6 * 400, sd = 0.05)
+  dimnames(final) <- dimnames(initial)
+
+  tm <- monsterTransformationMatrix(initial, final, method = "kabsch",
+                                    remove.diagonal = FALSE, logging = FALSE)
+  expect_lt(max(abs(tm - rotation)), 0.05)
+  expect_identical(dimnames(tm), list(tfs, tfs))
+})
+
+test_that("monsterTransformationMatrix() standardizes rows without transposing the matrix", {
+  set.seed(1)
+  tfs <- paste0("TF", 1:6)
+  initial <- matrix(rnorm(6 * 50), nrow = 6,
+                    dimnames = list(tfs, paste0("gene", 1:50)))
+  final <- initial + rnorm(6 * 50)
+
+  tm <- monsterTransformationMatrix(initial, final, remove.diagonal = FALSE, logging = FALSE)
+  standardized <- monsterTransformationMatrix(initial, final, standardize = TRUE,
+                                              remove.diagonal = FALSE, logging = FALSE)
+  expect_equal(standardized, tm / rowSums(abs(tm)))
+})
