@@ -742,9 +742,10 @@ class Panda(object):
         ):
             # Initialize data & Populate gene expression
             self.expression = np.zeros((self.num_genes, self.expression_data.shape[1]))
-            idx_geneEx = [gene2idx.get(x, 0) for x in self.expression_genes]
-            
-            self.expression[idx_geneEx, :] = self.expression_data.values
+            # genes that are not in the network get -1 and are left out
+            idx_geneEx = np.array([gene2idx.get(x, -1) for x in self.expression_genes])
+            kept = idx_geneEx >= 0
+            self.expression[idx_geneEx[kept], :] = self.expression_data.values[kept, :]
             self.expression_data = pd.DataFrame(data=self.expression)
 
         # =====================================================================
@@ -784,24 +785,35 @@ class Panda(object):
 
         with Timer("Creating motif network ..."):
             self.motif_matrix_unnormalized = np.zeros((self.num_tfs, self.num_genes))
-            idx_tfs = [tf2idx.get(x, 0) for x in self.motif_data[0]]
-            idx_genes = [gene2idx.get(x, 0) for x in self.motif_data[1]]
+            # edges of a TF or a gene that is not in the network are left out
+            idx_tfs = np.array([tf2idx.get(x, -1) for x in self.motif_data[0]])
+            idx_genes = np.array([gene2idx.get(x, -1) for x in self.motif_data[1]])
+            kept = (idx_tfs >= 0) & (idx_genes >= 0)
+            if not kept.any():
+                raise Exception(
+                    "No motif edge is left: the inputs have no genes or no TFs in common. "
+                    "Please check that they use the same type of names."
+                )
             idx = np.ravel_multi_index(
-                (idx_tfs, idx_genes), self.motif_matrix_unnormalized.shape
+                (idx_tfs[kept], idx_genes[kept]), self.motif_matrix_unnormalized.shape
             )
-            self.motif_matrix_unnormalized.ravel()[idx] = self.motif_data[2]
+            self.motif_matrix_unnormalized.ravel()[idx] = self.motif_data[2].values[kept]
 
         if self.ppi_data is None:
             self.ppi_matrix = np.identity(self.num_tfs, dtype=int)
         else:
             with Timer("Creating PPI network ..."):
                 self.ppi_matrix = np.identity(self.num_tfs)
-                idx_tf1 = [tf2idx.get(x, 0) for x in self.ppi_data[0]]
-                idx_tf2 = [tf2idx.get(x, 0) for x in self.ppi_data[1]]
+                # interactions of a TF that is not in the network are left out
+                idx_tf1 = np.array([tf2idx.get(x, -1) for x in self.ppi_data[0]])
+                idx_tf2 = np.array([tf2idx.get(x, -1) for x in self.ppi_data[1]])
+                kept = (idx_tf1 >= 0) & (idx_tf2 >= 0)
+                idx_tf1, idx_tf2 = idx_tf1[kept], idx_tf2[kept]
+                ppi_weights = self.ppi_data[2].values[kept]
                 idx = np.ravel_multi_index((idx_tf1, idx_tf2), self.ppi_matrix.shape)
-                self.ppi_matrix.ravel()[idx] = self.ppi_data[2]
+                self.ppi_matrix.ravel()[idx] = ppi_weights
                 idx = np.ravel_multi_index((idx_tf2, idx_tf1), self.ppi_matrix.shape)
-                self.ppi_matrix.ravel()[idx] = self.ppi_data[2]
+                self.ppi_matrix.ravel()[idx] = ppi_weights
 
         return
 

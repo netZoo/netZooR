@@ -1,3 +1,13 @@
+CHANGES IN THE DEVELOPMENT VERSION (after 1.8.1)
+--------------------------
+
+    - Fix for PANDA and LIONESS in Python: with modeProcess='intersection', and with modeProcess='legacy' and
+      remove_missing=FALSE, pandaPy and lionessPy wrote the data of the genes and TFs that are not in all the
+      inputs over the first gene and the first TF of the network. They are now left out. Networks computed with
+      these options in earlier versions change, mostly in their first gene. The default, modeProcess='union',
+      was affected only by rows without a name (NA) in the expression file. panda and lioness in R are right.
+
+
 CHANGES IN VERSION 1.6.1
 --------------------------
 

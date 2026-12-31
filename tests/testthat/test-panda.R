@@ -32,11 +32,11 @@ test_that("panda function works", {
    # i.e computing = "cpu", save_memory =T , precision="single", save_memory = T, save_tmp=F, keep_expression_matrix = T, modeProcess = 'intersection'
    test2Panda <- pandaPy(T4_expression_file_path, motif_file_path,ppi_file_path,precision = "single", save_memory = T, save_tmp = F,keep_expression_matrix = TRUE, modeProcess = "intersection" )$WAMpanda
    test2Panda_mat <- as.matrix(test2Panda)
-   expect_equal(test2Panda_mat[1,1],2.229422, tolerance=1e-5)
+   expect_equal(test2Panda_mat[1,1],-0.3611984, tolerance=1e-5)
   
    # test 6: when processMode = legacy, remove_missing=FALSE
    test3Panda <- pandaPy(T4_expression_file_path, motif_file_path,ppi_file_path, modeProcess = "legacy", remove_missing = FALSE)$panda
-   expect_equal(test3Panda[1,4],5.86307,tolerance=1e-7)
+   expect_equal(test3Panda[1,4],-0.5443702,tolerance=1e-7)
   
    # test 7: when processMode = legacy, remove_missing=TRUE
    test4List  <- pandaPy(T4_expression_file_path, motif_file_path,ppi_file_path, modeProcess = "legacy", remove_missing = TRUE)
@@ -67,4 +67,63 @@ test_that("panda function works", {
    expect_equal(test4Outdegree[1,2], -12.23053,tolerance=1e-6)
   
 
+})
+
+test_that("pandaPy leaves out the genes and TFs that are not in all the inputs", {
+
+  # Skip if Python or required modules are not available
+  skip_if_not(reticulate::py_module_available("pandas"), "Python pandas module not available")
+  skip_if_not(reticulate::py_module_available("numpy"), "Python numpy module not available")
+
+  # g2 to g5 and tf2 to tf4 are in all the inputs. The others are in one only:
+  # g0, g1 and g9 in the expression, g6 and g7 in the motif prior, tf0 in the motif prior, tf5 in the PPI.
+  # g2 is the first gene of the network, tf2 the first TF.
+  set.seed(1)
+  expr  <- matrix(round(rnorm(7 * 10), 3), nrow = 7,
+                  dimnames = list(c("g4", "g0", "g2", "g9", "g5", "g1", "g3"), NULL))
+  motif <- data.frame(tf   = c("tf2", "tf2", "tf3", "tf3", "tf4", "tf4", "tf0", "tf3", "tf4", "tf2"),
+                      gene = c("g2",  "g4",  "g3",  "g5",  "g2",  "g5",  "g3",  "g6",  "g7",  "g7"),
+                      weight = 1)
+  ppi   <- data.frame(tf1 = c("tf2", "tf3", "tf5", "tf5"), tf2 = c("tf3", "tf4", "tf4", "tf3"),
+                      weight = c(0.5, 0.8, 0.9, 0.7))
+
+  folder <- normalizePath(tempdir(), winslash = "/")
+  runPanda <- function(expr, motif, ppi, ...) {
+    files <- file.path(folder, c("left_out_expr.txt", "left_out_motif.txt", "left_out_ppi.txt"))
+    on.exit(unlink(files))
+    write.table(expr, files[1], sep = "\t", quote = FALSE, col.names = FALSE)
+    write.table(motif, files[2], sep = "\t", quote = FALSE, col.names = FALSE, row.names = FALSE)
+    write.table(ppi, files[3], sep = "\t", quote = FALSE, col.names = FALSE, row.names = FALSE)
+    pandaPy(files[1], files[2], files[3], save_tmp = FALSE, ...)$panda
+  }
+  # the motif prior in the network is the one that was given
+  expectPrior <- function(net) {
+    expect_equal(net$Motif, as.numeric(paste(net$TF, net$Gene) %in% paste(motif$tf, motif$gene)))
+  }
+  sharedGenes <- c("g4", "g2", "g5", "g3")
+  sharedTFs   <- c("tf2", "tf3", "tf4")
+
+  # intersection: the same network as with inputs that have the shared genes and TFs only
+  net <- runPanda(expr, motif, ppi, modeProcess = "intersection")
+  expect_equal(unique(net$Gene), sort(sharedGenes))
+  expect_equal(unique(net$TF), sharedTFs)
+  expectPrior(net)
+  expect_equal(net, runPanda(expr[sharedGenes, ], motif[motif$gene %in% sharedGenes & motif$tf %in% sharedTFs, ],
+                             ppi[ppi$tf1 %in% sharedTFs, ], modeProcess = "intersection"))
+
+  # legacy with all genes of the expression and all TFs of the motif prior: g6, g7 and tf5 are not in the network
+  net <- runPanda(expr, motif, ppi, modeProcess = "legacy", remove_missing = FALSE)
+  expect_equal(unique(net$Gene), rownames(expr))
+  expectPrior(net)
+  expect_equal(net, runPanda(expr, motif[motif$gene %in% rownames(expr), ], ppi[ppi$tf1 != "tf5", ],
+                             modeProcess = "legacy", remove_missing = FALSE))
+
+  # union: a row without a name (NA) is not written over the first gene
+  withNA <- expr[c(sharedGenes, "g0"), ]
+  rownames(withNA)[5] <- "NA"
+  runPanda(withNA, motif, ppi, keep_expression_matrix = TRUE)
+  expect_equal(reticulate::py$panda_obj$expression_matrix[1, ], unname(expr["g2", ]))
+
+  # no gene in common
+  expect_error(runPanda(expr[c("g0", "g1", "g9"), ], motif, ppi, modeProcess = "intersection"), "in common")
 })
